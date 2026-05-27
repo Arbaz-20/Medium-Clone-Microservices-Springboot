@@ -1,0 +1,32 @@
+package io.smartmarine.medium.common.config;
+
+import io.smartmarine.medium.common.events.RabbitTopics;
+import org.springframework.amqp.core.TopicExchange;
+import org.springframework.amqp.rabbit.connection.ConnectionFactory;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
+import org.springframework.amqp.support.converter.MessageConverter;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration
+public class RabbitConfig {
+
+    @Bean
+    public TopicExchange mediumExchange() {
+        return new TopicExchange(RabbitTopics.EXCHANGE, true, false);
+    }
+
+    @Bean
+    public MessageConverter jsonMessageConverter() {
+        return new Jackson2JsonMessageConverter();
+    }
+
+    @Bean
+    public RabbitTemplate rabbitTemplate(ConnectionFactory cf, MessageConverter mc) {
+        RabbitTemplate t = new RabbitTemplate(cf);
+        t.setMessageConverter(mc);
+        t.setExchange(RabbitTopics.EXCHANGE);
+        return t;
+    }
+}

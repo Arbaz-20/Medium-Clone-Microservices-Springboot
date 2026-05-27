@@ -1,0 +1,222 @@
+version: "3.9"
+
+# Medium Clone — full microservices stack.
+#
+# Each business service has its own Postgres database (DB-per-service).
+# A single RabbitMQ instance and a single Eureka discovery server are shared.
+#
+# Bring everything up:   docker compose up --build
+# View RabbitMQ UI:      http://localhost:15672  (guest / guest)
+# Eureka dashboard:      http://localhost:8761
+# API gateway:           http://localhost:8080
+
+x-env-common: &env-common
+  EUREKA_URL: http://discovery-server:8761/eureka/
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_PORT: 5672
+  RABBITMQ_USERNAME: guest
+  RABBITMQ_PASSWORD: guest
+  JWT_SECRET: ${JWT_SECRET:-change-me-please-this-is-a-default-secret-key-min-32-chars}
+  DB_USERNAME: medium
+  DB_PASSWORD: medium
+
+services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: medium-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: medium-redis
+    ports:
+      - "6379:6379"
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: medium-mailhog
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  # one database per service
+  db-auth:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: medium_auth
+      POSTGRES_USER: medium
+      POSTGRES_PASSWORD: medium
+    ports: ["5433:5432"]
+    volumes: ["pg-auth:/var/lib/postgresql/data"]
+
+  db-user:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: medium_user
+      POSTGRES_USER: medium
+      POSTGRES_PASSWORD: medium
+    ports: ["5434:5432"]
+    volumes: ["pg-user:/var/lib/postgresql/data"]
+
+  db-article:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: medium_article
+      POSTGRES_USER: medium
+      POSTGRES_PASSWORD: medium
+    ports: ["5435:5432"]
+    volumes: ["pg-article:/var/lib/postgresql/data"]
+
+  db-comment:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: medium_comment
+      POSTGRES_USER: medium
+      POSTGRES_PASSWORD: medium
+    ports: ["5436:5432"]
+    volumes: ["pg-comment:/var/lib/postgresql/data"]
+
+  db-feed:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: medium_feed
+      POSTGRES_USER: medium
+      POSTGRES_PASSWORD: medium
+    ports: ["5437:5432"]
+    volumes: ["pg-feed:/var/lib/postgresql/data"]
+
+  db-notification:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: medium_notification
+      POSTGRES_USER: medium
+      POSTGRES_PASSWORD: medium
+    ports: ["5438:5432"]
+    volumes: ["pg-notification:/var/lib/postgresql/data"]
+
+  discovery-server:
+    build:
+      context: .
+      args:
+        MODULE: discovery-server
+    container_name: medium-eureka
+    ports: ["8761:8761"]
+    environment:
+      EUREKA_HOSTNAME: discovery-server
+
+  api-gateway:
+    build:
+      context: .
+      args:
+        MODULE: api-gateway
+    container_name: medium-gateway
+    depends_on:
+      - discovery-server
+    ports: ["8080:8080"]
+    environment:
+      <<: *env-common
+
+  auth-service:
+    build:
+      context: .
+      args:
+        MODULE: auth-service
+    depends_on:
+      - db-auth
+      - rabbitmq
+      - discovery-server
+    environment:
+      <<: *env-common
+      DB_URL: jdbc:postgresql://db-auth:5432/medium_auth
+      SERVER_PORT: 8081
+
+  user-service:
+    build:
+      context: .
+      args:
+        MODULE: user-service
+    depends_on:
+      - db-user
+      - rabbitmq
+      - discovery-server
+    environment:
+      <<: *env-common
+      DB_URL: jdbc:postgresql://db-user:5432/medium_user
+      SERVER_PORT: 8082
+
+  article-service:
+    build:
+      context: .
+      args:
+        MODULE: article-service
+    depends_on:
+      - db-article
+      - rabbitmq
+      - redis
+      - discovery-server
+    environment:
+      <<: *env-common
+      DB_URL: jdbc:postgresql://db-article:5432/medium_article
+      REDIS_HOST: redis
+      SERVER_PORT: 8083
+
+  comment-service:
+    build:
+      context: .
+      args:
+        MODULE: comment-service
+    depends_on:
+      - db-comment
+      - rabbitmq
+      - discovery-server
+    environment:
+      <<: *env-common
+      DB_URL: jdbc:postgresql://db-comment:5432/medium_comment
+      SERVER_PORT: 8084
+
+  feed-service:
+    build:
+      context: .
+      args:
+        MODULE: feed-service
+    depends_on:
+      - db-feed
+      - rabbitmq
+      - discovery-server
+    environment:
+      <<: *env-common
+      DB_URL: jdbc:postgresql://db-feed:5432/medium_feed
+      SERVER_PORT: 8085
+
+  notification-service:
+    build:
+      context: .
+      args:
+        MODULE: notification-service
+    depends_on:
+      - db-notification
+      - rabbitmq
+      - mailhog
+      - discovery-server
+    environment:
+      <<: *env-common
+      DB_URL: jdbc:postgresql://db-notification:5432/medium_notification
+      MAIL_HOST: mailhog
+      MAIL_PORT: 1025
+      MAIL_ENABLED: "true"
+      SERVER_PORT: 8086
+
+volumes:
+  pg-auth:
+  pg-user:
+  pg-article:
+  pg-comment:
+  pg-feed:
+  pg-notification:
