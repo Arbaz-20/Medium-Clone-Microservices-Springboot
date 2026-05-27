@@ -90,18 +90,25 @@ Plus `common-lib` — shared events, exceptions, JWT utilities, header-auth filt
 
 ## Tech stack
 
-| Original plan | This project |
+| Layer | Technology |
 |---|---|
-| Node.js + Express/NestJS | **Spring Boot 3.2 (Java 17)** |
-| Prisma ORM | **Hibernate / Spring Data JPA** |
-| BullMQ | **RabbitMQ (Spring AMQP)** |
-| Redis caching | **Redis** (configured for `article-service`; ready to use) |
-| JWT authentication | **JJWT 0.12** + Spring Security |
-| bcrypt | **BCryptPasswordEncoder** |
-| Docker + Nginx | **Docker Compose** (Nginx replaced by Spring Cloud Gateway) |
-| Swagger | **springdoc-openapi** (`/swagger-ui.html` per service) |
-
-Other libraries: Slugify (article slugs), Lombok, MapStruct-ready, MailHog (local SMTP dev server).
+| Language | **Java 17** |
+| Framework | **Spring Boot 3.2.5** |
+| Microservices | **Spring Cloud 2023.0.1** (Gateway, Netflix Eureka) |
+| Persistence | **Hibernate / Spring Data JPA** |
+| Database | **PostgreSQL 16** (one schema per service) |
+| Messaging | **RabbitMQ 3.13** via **Spring AMQP** (topic exchange: `medium.events`) |
+| Caching | **Redis 7** (Spring Data Redis, wired into `article-service`) |
+| Security | **Spring Security 6** + **JJWT 0.12** (HS256 access + refresh tokens) |
+| Password hashing | **BCryptPasswordEncoder** (strength 10) |
+| Validation | **Jakarta Bean Validation** (Hibernate Validator) |
+| API documentation | **springdoc-openapi 2.5** (Swagger UI at `/swagger-ui.html` per service) |
+| Email (dev) | **Spring Mail** + **MailHog** (local SMTP capture on port 1025) |
+| Build | **Maven 3.9** (multi-module, with bundled `mvnw` wrapper) |
+| Containerization | **Docker** + **Docker Compose** (8 services + 6 Postgres instances + Rabbit + Redis + MailHog) |
+| Logging | **SLF4J + Logback** (Spring Boot defaults) |
+| Code generation | **Lombok 1.18** |
+| Utilities | **Slugify 3** (article slug generation) |
 
 ---
 
